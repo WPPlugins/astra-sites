@@ -4,7 +4,7 @@ Donate link: https://wpastra.com/pro/
 Tags: demo, theme demos, one click import
 Requires at least: 4.4
 Tested up to: 4.8.1
-Stable tag: 1.0.10
+Stable tag: 1.0.11
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -45,6 +45,13 @@ https://sites.wpastra.com/law-free/
 1. Import the demo.
 
 == Changelog ==
+
+v1.0.11 - 22-Sept-2017
+* New: Single click Install & activate required plugins.
+* New: Added filter `astra_sites_menu_item` for adding extra tabs in admin page.
+* New: Added back image import feature for `elementor` page builder. In batch image import we import all images from astra site into client site.
+* Improvement: Updated JS code with object prototype.
+* Fix: Screen bounce on retina devices.
 
 v1.0.10 - 11-Sept-2017
 * Improvement: Added support for retina logo import.
