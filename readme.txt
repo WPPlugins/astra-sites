@@ -4,7 +4,7 @@ Donate link: https://wpastra.com/pro/
 Tags: demo, theme demos, one click import
 Requires at least: 4.4
 Tested up to: 4.8.1
-Stable tag: 1.0.12
+Stable tag: 1.0.13
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -18,20 +18,11 @@ This plugin is an add-on for the Astra WordPress Theme. It offers a library of r
 2. Pick a site you like.
 3. Install required plugins in one click
 4. Import the site data.
-5. Done!
+5. Done ;)
 
-Use this imported site as a base for your project and don't waste time starting from scratch.
+Use this imported site as a base for your project and don't waste time starting from scratch!
 
-Some of the currently available sites for import:
-
-https://sites.wpastra.com/gardener-free/
-https://sites.wpastra.com/hotel-free/
-https://sites.wpastra.com/agency-free/
-https://sites.wpastra.com/restaurant-free/
-https://sites.wpastra.com/construction-free/
-https://sites.wpastra.com/makeup-artist-free/
-https://sites.wpastra.com/electrician-free
-https://sites.wpastra.com/law-free/
+_<a href="https://wpastra.com/ready-websites/">See list of all available sites to import »</a>_
 
 == Installation ==
 
@@ -45,6 +36,9 @@ https://sites.wpastra.com/law-free/
 1. Import the demo.
 
 == Changelog ==
+
+v1.0.13 - 9-Oct-2017
+* New: Browsing the Astra Sites in the Admin panel is not faster with JS rendering.
 
 v1.0.12 - 29-Sept-2017
 * New: Added White Label support from <a href="https://wpastra.com/pro/">Astra Pro</a>.
@@ -105,4 +99,3 @@ v1.0.1 - 04-Aug-2017
 
 v1.0.0
 * Initial release
-
