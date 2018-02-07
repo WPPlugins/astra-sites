@@ -48,9 +48,16 @@ defined( 'ABSPATH' ) or exit;
 
 	<?php do_action( 'astra_sites_before_site_grid' ); ?>
 
-
 	<div class="theme-browser rendered">
 		<div id="astra-sites" class="themes wp-clearfix"></div>
+	</div>
+
+	<div class="select-page-builder">
+		<h3>
+			<span class="up-arrow dashicons dashicons-editor-break"></span>
+			<span class="note"><?php _e( 'Select Your Favorite Page Builder', 'astra-sites' ); ?></span>
+		</h3>
+		<img src="<?php echo esc_url( ASTRA_SITES_URI . 'inc/assets/images/sites-screenshot.jpg' ); ?>" alt="<?php _e( 'Sites List..', 'astra-sites' ); ?>" title="<?php _e( 'Sites List..', 'astra-sites' ); ?>" />
 	</div>
 
 	<div class="spinner-wrap">
@@ -230,7 +237,8 @@ defined( 'ABSPATH' ) or exit;
 					</span>
 					<span class="more-details"> <?php esc_html_e( 'Details &amp; Preview', 'astra-sites' ); ?> </span>
 					<# if ( data.items[ key ]['astra-site-type'] ) { #>
-						<span class="site-type {{data.items[ key ]['astra-site-type']}}">{{data.items[ key ]['astra-site-type']}}</span>
+						<# var type = ( data.items[ key ]['astra-site-type'] !== 'premium' ) ? ( data.items[ key ]['astra-site-type'] ) : 'agency'; #>
+						<span class="site-type {{data.items[ key ]['astra-site-type']}}">{{ type }}</span>
 					<# } #>
 					<# if ( data.items[ key ].status ) { #>
 						<span class="status {{data.items[ key ].status}}">{{data.items[ key ].status}}</span>
