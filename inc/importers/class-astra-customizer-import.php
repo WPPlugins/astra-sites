@@ -6,7 +6,9 @@
  * @package Astra Addon
  */
 
-defined( 'ABSPATH' ) or exit;
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; // Exit if accessed directly.
+}
 
 /**
  * Customizer Data importer class.
@@ -21,7 +23,7 @@ class Astra_Customizer_Import {
 	 * @since  1.0.0
 	 * @var Astra_Customizer_Import
 	 */
-	private static $_instance = null;
+	private static $instance = null;
 
 	/**
 	 * Instantiate Astra_Customizer_Import
@@ -31,11 +33,11 @@ class Astra_Customizer_Import {
 	 */
 	public static function instance() {
 
-		if ( ! isset( self::$_instance ) ) {
-			self::$_instance = new self;
+		if ( ! isset( self::$instance ) ) {
+			self::$instance = new self();
 		}
 
-		return self::$_instance;
+		return self::$instance;
 	}
 
 	/**
@@ -46,43 +48,20 @@ class Astra_Customizer_Import {
 	 * @param  (Array) $options customizer options from the demo.
 	 */
 	public function import( $options ) {
+		Astra_Sites_Importer_Log::add( 'Starting customizer options import' );
 
 		// Update Astra Theme customizer settings.
 		if ( isset( $options['astra-settings'] ) ) {
-			self::_import_settings( $options['astra-settings'] );
+			update_option( 'astra-settings', $options['astra-settings'] );
+			Astra_Sites_Importer_Log::add( 'Astra theme customizer settings imported successfully', 'success' );
 		}
 
 		// Add Custom CSS.
 		if ( isset( $options['custom-css'] ) ) {
 			wp_update_custom_css_post( $options['custom-css'] );
+			Astra_Sites_Importer_Log::add( 'Custom CSS imported successfully', 'success' );
 		}
 
-	}
-
-	/**
-	 * Import Astra Setting's
-	 *
-	 * Download & Import images from Astra Customizer Settings.
-	 *
-	 * @since 1.0.10
-	 *
-	 * @param  array $options Astra Customizer setting array.
-	 * @return void
-	 */
-	static public function _import_settings( $options = array() ) {
-		foreach ( $options as $key => $val ) {
-
-			if ( Astra_Sites_Helper::_is_image_url( $val ) ) {
-
-				$data = Astra_Sites_Helper::_sideload_image( $val );
-
-				if ( ! is_wp_error( $data ) ) {
-					$options[ $key ] = $data->url;
-				}
-			}
-		}
-
-		// Updated settings.
-		update_option( 'astra-settings', $options );
+		Astra_Sites_Importer_Log::add( 'Customizer options import completed', 'success' );
 	}
 }

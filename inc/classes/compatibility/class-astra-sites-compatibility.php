@@ -32,7 +32,7 @@ if ( ! class_exists( 'Astra_Sites_Compatibility' ) ) :
 		 */
 		public static function instance() {
 			if ( ! isset( self::$instance ) ) {
-				self::$instance = new self;
+				self::$instance = new self();
 			}
 			return self::$instance;
 		}
@@ -47,12 +47,32 @@ if ( ! class_exists( 'Astra_Sites_Compatibility' ) ) :
 			// Plugin - Astra Pro.
 			require_once ASTRA_SITES_DIR . 'inc/classes/compatibility/astra-pro/class-astra-sites-compatibility-astra-pro.php';
 
-			// Plugin - Site Origin Widgets.
-			require_once ASTRA_SITES_DIR . 'inc/classes/compatibility/so-widgets-bundle/class-astra-sites-compatibility-so-widgets.php';
-
 			// Plugin - WooCommerce.
 			require_once ASTRA_SITES_DIR . 'inc/classes/compatibility/woocommerce/class-astra-sites-compatibility-woocommerce.php';
 
+			// Plugin - LearnDash LMS.
+			require_once ASTRA_SITES_DIR . 'inc/classes/compatibility/sfwd-lms/class-astra-sites-compatibility-sfwd-lms.php';
+
+			// Plugin - Beaver Builder.
+			require_once ASTRA_SITES_DIR . 'inc/classes/compatibility/beaver-builder/class-astra-sites-compatibility-bb.php';
+
+			// Plugin - LearnDash.
+			require_once ASTRA_SITES_DIR . 'inc/classes/compatibility/learndash/class-astra-sites-compatibility-learndash.php';
+
+			// Plugin - UABB.
+			require_once ASTRA_SITES_DIR . 'inc/classes/compatibility/uabb/class-astra-sites-compatibility-uabb.php';
+
+			// Plugin - Spectra Pro.
+			require_once ASTRA_SITES_DIR . 'inc/classes/compatibility/spectra-pro/class-astra-sites-compatibility-spectra-pro.php';
+
+			// Plugin - Cart Abandonment Recovery for WooCommerce.
+			require_once ASTRA_SITES_DIR . 'inc/classes/compatibility/cart-abandonment-recovery/class-astra-sites-compatibility-cartflows-ca.php';
+
+			// Plugin - Modern Cart.
+			require_once ASTRA_SITES_DIR . 'inc/classes/compatibility/modern-cart/class-astra-sites-compatibility-modern-cart.php';
+
+			// Plugin - Power Coupons.
+			require_once ASTRA_SITES_DIR . 'inc/classes/compatibility/power-coupons/class-astra-sites-compatibility-power-coupons.php';
 		}
 
 	}

@@ -36,6 +36,17 @@ if ( ! class_exists( 'Astra_Sites_White_Label' ) ) :
 		private static $branding;
 
 		/**
+		 * Settings
+		 *
+		 * @since 1.2.11
+		 *
+		 * @var array settings
+		 *
+		 * @access private
+		 */
+		private $settings;
+
+		/**
 		 * Initiator
 		 *
 		 * @since 1.0.12
@@ -44,7 +55,7 @@ if ( ! class_exists( 'Astra_Sites_White_Label' ) ) :
 		 */
 		public static function get_instance() {
 			if ( ! isset( self::$instance ) ) {
-				self::$instance = new self;
+				self::$instance = new self();
 			}
 			return self::$instance;
 		}
@@ -55,16 +66,45 @@ if ( ! class_exists( 'Astra_Sites_White_Label' ) ) :
 		 * @since 1.0.12
 		 */
 		public function __construct() {
-
 			add_filter( 'all_plugins', array( $this, 'plugins_page' ) );
 			add_filter( 'astra_addon_branding_options', __CLASS__ . '::settings' );
-			add_action( 'astra_pro_white_label_add_form', __CLASS__ . '::add_white_lavel_form' );
-			add_filter( 'astra_sites_menu_page_title', array( $this, 'page_title' ) );
+			add_action( 'astra_pro_white_label_add_form', __CLASS__ . '::add_white_label_form' );
+			add_filter( 'astra_sites_menu_page_title', array( $this, 'get_white_label_name' ) );
+			add_filter( 'astra_sites_page_title', array( $this, 'get_white_label_name' ) );
+
+			// Update Astra's admin top level menu position.
+			add_filter( 'astra_menu_priority', array( $this, 'update_admin_menu_position' ) );
 
 			// Display the link with the plugin meta.
 			if ( is_admin() ) {
 				add_filter( 'plugin_row_meta', array( $this, 'plugin_links' ), 10, 4 );
 			}
+
+			add_filter( 'gutenberg_templates_localize_vars', array( $this, 'add_white_label_name' ) );
+
+			add_filter( 'ast_block_templates_white_label', array( $this, 'is_white_labeled' ) );
+			add_filter( 'ast_block_templates_white_label_name', array( $this, 'get_white_label' ) );
+		}
+
+		/**
+		 * Update Astra's menu priority to show after Dashboard menu.
+		 *
+		 * @param int $menu_priority top level menu priority.
+		 * @since 3.1.22
+		 */
+		public function update_admin_menu_position( $menu_priority ) {
+			return 2.1;
+		}
+
+		/**
+		 * Add White Label data
+		 *
+		 * @param array $args White label.
+		 *  @since 2.6.0
+		 */
+		public function add_white_label_name( $args = array() ) {
+			$args['white_label_name'] = $this->get_white_label();
+			return $args;
 		}
 
 		/**
@@ -75,9 +115,9 @@ if ( ! class_exists( 'Astra_Sites_White_Label' ) ) :
 		 * @param array $plugins Plugins Array.
 		 * @return array
 		 */
-		function plugins_page( $plugins ) {
+		public function plugins_page( $plugins ) {
 
-			if ( ! is_callable( 'Astra_Ext_White_Label_Markup::get_white_label' ) ) {
+			if ( ! is_callable( 'Astra_Ext_White_Label_Markup::get_whitelabel_string' ) ) {
 				return $plugins;
 			}
 
@@ -86,10 +126,10 @@ if ( ! class_exists( 'Astra_Sites_White_Label' ) ) :
 			}
 
 			// Set White Labels.
-			$name        = Astra_Ext_White_Label_Markup::get_white_label( 'astra-sites', 'name' );
-			$description = Astra_Ext_White_Label_Markup::get_white_label( 'astra-sites', 'description' );
-			$author      = Astra_Ext_White_Label_Markup::get_white_label( 'astra-agency', 'author' );
-			$author_uri  = Astra_Ext_White_Label_Markup::get_white_label( 'astra-agency', 'author_url' );
+			$name        = Astra_Ext_White_Label_Markup::get_whitelabel_string( 'astra-sites', 'name' );
+			$description = Astra_Ext_White_Label_Markup::get_whitelabel_string( 'astra-sites', 'description' );
+			$author      = Astra_Ext_White_Label_Markup::get_whitelabel_string( 'astra-agency', 'author' );
+			$author_uri  = Astra_Ext_White_Label_Markup::get_whitelabel_string( 'astra-agency', 'author_url' );
 
 			if ( ! empty( $name ) ) {
 				$plugins[ ASTRA_SITES_BASE ]['Name'] = $name;
@@ -114,6 +154,30 @@ if ( ! class_exists( 'Astra_Sites_White_Label' ) ) :
 		}
 
 		/**
+		 * Get value of single key from option array.
+		 *
+		 * @since  2.0.0.
+		 * @param  string $type Option type.
+		 * @param  string $key  Option key.
+		 * @param  string $default  Default value if key not found.
+		 * @return mixed        Return stored option value.
+		 */
+		public static function get_option( $type = '', $key = '', $default = null ) {
+
+			if ( ! is_callable( 'Astra_Ext_White_Label_Markup::get_white_label' ) ) {
+				return $default;
+			}
+
+			$value = Astra_Ext_White_Label_Markup::get_white_label( $type, $key );
+			if ( ! empty( $value ) ) {
+				return $value;
+			}
+
+			return $default;
+
+		}
+
+		/**
 		 * Remove a "view details" link from the plugin list table
 		 *
 		 * @since 1.0.12
@@ -125,15 +189,15 @@ if ( ! class_exists( 'Astra_Sites_White_Label' ) ) :
 		 */
 		public function plugin_links( $plugin_meta, $plugin_file, $plugin_data ) {
 
-			if ( ! is_callable( 'Astra_Ext_White_Label_Markup::get_white_label' ) ) {
+			if ( ! is_callable( 'Astra_Ext_White_Label_Markup::get_whitelabel_string' ) ) {
 				return $plugin_meta;
 			}
 
 			// Set White Labels.
-			if ( ASTRA_SITES_BASE == $plugin_file ) {
+			if ( ASTRA_SITES_BASE === $plugin_file ) {
 
-				$name        = Astra_Ext_White_Label_Markup::get_white_label( 'astra-sites', 'name' );
-				$description = Astra_Ext_White_Label_Markup::get_white_label( 'astra-sites', 'description' );
+				$name        = Astra_Ext_White_Label_Markup::get_whitelabel_string( 'astra-sites', 'name' );
+				$description = Astra_Ext_White_Label_Markup::get_whitelabel_string( 'astra-sites', 'description' );
 
 				// Remove Plugin URI if Agency White Label name is set.
 				if ( ! empty( $name ) ) {
@@ -170,7 +234,7 @@ if ( ! class_exists( 'Astra_Sites_White_Label' ) ) :
 		 * @param  array $settings White label setting.
 		 * @return void
 		 */
-		public static function add_white_lavel_form( $settings = array() ) {
+		public static function add_white_label_form( $settings = array() ) {
 
 			/* translators: %1$s product name */
 			$plugin_name = sprintf( __( '%1$s Branding', 'astra-sites' ), ASTRA_SITES_NAME );
@@ -186,16 +250,72 @@ if ( ! class_exists( 'Astra_Sites_White_Label' ) ) :
 		 * @param  string $title Page Title.
 		 * @return string        Filtered Page Title.
 		 */
-		function page_title( $title ) {
-			$get_white_labels = 'Astra_Ext_White_Label_Markup::get_white_labels';
-			if ( is_callable( $get_white_labels ) ) {
-				$astra_sites_name = Astra_Ext_White_Label_Markup::get_white_label( 'astra-sites', 'name' );
+		public function get_white_label_name( $title = '' ) {
+			if ( is_callable( 'Astra_Ext_White_Label_Markup::get_whitelabel_string' ) ) {
+				$astra_sites_name = Astra_Ext_White_Label_Markup::get_whitelabel_string( 'astra-sites', 'name' );
 				if ( ! empty( $astra_sites_name ) ) {
-					$title = Astra_Ext_White_Label_Markup::get_white_label( 'astra-sites', 'name' );
+					return Astra_Ext_White_Label_Markup::get_whitelabel_string( 'astra-sites', 'name' );
 				}
 			}
 
-			return $title;
+			return ASTRA_SITES_NAME;
+		}
+
+		/**
+		 * White Label Link
+		 *
+		 * @since 2.0.0
+		 *
+		 * @param  string $link  Default link.
+		 * @return string        Filtered Page Title.
+		 */
+		public function get_white_label_link( $link = '' ) {
+			if ( is_callable( 'Astra_Ext_White_Label_Markup::get_whitelabel_string' ) ) {
+				$white_label_link = Astra_Ext_White_Label_Markup::get_whitelabel_string( 'astra-agency', 'licence' );
+				if ( ! empty( $white_label_link ) ) {
+					return $white_label_link;
+				}
+			}
+
+			return $link;
+		}
+
+		/**
+		 * Is Astra sites White labeled
+		 *
+		 * @since 1.2.13
+		 *
+		 * @return string
+		 */
+		public function is_white_labeled() {
+			$white_label = $this->get_white_label();
+
+			if ( empty( $white_label ) ) {
+				return false;
+			}
+
+			return true;
+		}
+
+		/**
+		 * Get white label name
+		 *
+		 * @since 2.6.0
+		 *
+		 * @return string
+		 */
+		public function get_white_label() {
+			if ( ! is_callable( 'Astra_Ext_White_Label_Markup::get_whitelabel_string' ) ) {
+				return '';
+			}
+
+			$name = Astra_Ext_White_Label_Markup::get_whitelabel_string( 'astra-sites', 'name' );
+
+			if ( ! empty( $name ) ) {
+				return $name;
+			}
+
+			return '';
 		}
 
 	}

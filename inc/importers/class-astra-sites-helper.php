@@ -32,7 +32,7 @@ if ( ! class_exists( 'Astra_Sites_Helper' ) ) :
 		 */
 		public static function get_instance() {
 			if ( ! isset( self::$instance ) ) {
-				self::$instance = new self;
+				self::$instance = new self();
 			}
 			return self::$instance;
 		}
@@ -56,8 +56,8 @@ if ( ! class_exists( 'Astra_Sites_Helper' ) ) :
 		 * @param object $attachment Attachment object.
 		 * @param array  $meta        Attachment meta data.
 		 */
-		function add_svg_image_support( $response, $attachment, $meta ) {
-			if ( ! function_exists( 'simplexml_load_file' ) ) {
+		public function add_svg_image_support( $response, $attachment, $meta ) {
+			if ( ! function_exists( 'simplexml_load_string' ) ) {
 				return $response;
 			}
 
@@ -95,7 +95,7 @@ if ( ! class_exists( 'Astra_Sites_Helper' ) ) :
 		 */
 		public static function get_svg_dimensions( $svg ) {
 
-			$svg = simplexml_load_file( $svg );
+			$svg = simplexml_load_string( file_get_contents( $svg ), 'SimpleXMLElement', LIBXML_NONET ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 
 			if ( false === $svg ) {
 				$width  = '0';
@@ -124,7 +124,7 @@ if ( ! class_exists( 'Astra_Sites_Helper' ) ) :
 		 * @param  object $all_sidebars Widget data.
 		 * @return object               Set custom menu id by slug.
 		 */
-		function custom_menu_widget( $all_sidebars ) {
+		public function custom_menu_widget( $all_sidebars ) {
 
 			// Get current menu ID & Slugs.
 			$menu_locations = array();
@@ -144,7 +144,7 @@ if ( ! class_exists( 'Astra_Sites_Helper' ) ) :
 
 					// Found slug in current menu list.
 					if ( isset( $widget->nav_menu ) ) {
-						$menu_id = array_search( $widget->nav_menu, $menu_locations );
+						$menu_id = array_search( $widget->nav_menu, $menu_locations, true );
 						if ( ! empty( $menu_id ) ) {
 							$all_sidebars->$widgets_key->$widget_key->nav_menu = $menu_id;
 						}
@@ -153,73 +153,6 @@ if ( ! class_exists( 'Astra_Sites_Helper' ) ) :
 			}
 
 			return $all_sidebars;
-		}
-
-		/**
-		 * Download File Into Uploads Directory
-		 *
-		 * @param  string $file Download File URL.
-		 * @return array        Downloaded file data.
-		 */
-		public static function download_file( $file = '' ) {
-
-			// Gives us access to the download_url() and wp_handle_sideload() functions.
-			require_once( ABSPATH . 'wp-admin/includes/file.php' );
-
-			$timeout_seconds = 5;
-
-			// Download file to temp dir.
-			$temp_file = download_url( $file, $timeout_seconds );
-
-			// WP Error.
-			if ( is_wp_error( $temp_file ) ) {
-				return array(
-					'success' => false,
-					'data'    => $temp_file->get_error_message(),
-				);
-			}
-
-			// Array based on $_FILE as seen in PHP file uploads.
-			$file_args = array(
-				'name'     => basename( $file ),
-				'tmp_name' => $temp_file,
-				'error'    => 0,
-				'size'     => filesize( $temp_file ),
-			);
-
-			$overrides = array(
-
-				// Tells WordPress to not look for the POST form
-				// fields that would normally be present as
-				// we downloaded the file from a remote server, so there
-				// will be no form fields
-				// Default is true.
-				'test_form'   => false,
-
-				// Setting this to false lets WordPress allow empty files, not recommended.
-				// Default is true.
-				'test_size'   => true,
-
-				// A properly uploaded file will pass this test. There should be no reason to override this one.
-				'test_upload' => true,
-
-			);
-
-			// Move the temporary file into the uploads directory.
-			$results = wp_handle_sideload( $file_args, $overrides );
-
-			if ( isset( $results['error'] ) ) {
-				return array(
-					'success' => false,
-					'data'    => $results,
-				);
-			}
-
-			// Success.
-			return array(
-				'success' => true,
-				'data'    => $results,
-			);
 		}
 
 		/**
@@ -233,13 +166,13 @@ if ( ! class_exists( 'Astra_Sites_Helper' ) ) :
 		 * @param string $file The image file path.
 		 * @return array An array of image data.
 		 */
-		static public function _sideload_image( $file ) {
+		public static function sideload_image( $file ) {
 			$data = new stdClass();
 
 			if ( ! function_exists( 'media_handle_sideload' ) ) {
-				require_once( ABSPATH . 'wp-admin/includes/media.php' );
-				require_once( ABSPATH . 'wp-admin/includes/file.php' );
-				require_once( ABSPATH . 'wp-admin/includes/image.php' );
+				require_once ABSPATH . 'wp-admin/includes/media.php';
+				require_once ABSPATH . 'wp-admin/includes/file.php';
+				require_once ABSPATH . 'wp-admin/includes/image.php';
 			}
 
 			if ( ! empty( $file ) ) {
@@ -262,7 +195,7 @@ if ( ! class_exists( 'Astra_Sites_Helper' ) ) :
 
 				// If error storing permanently, unlink.
 				if ( is_wp_error( $id ) ) {
-					unlink( $file_array['tmp_name'] );
+					unlink( $file_array['tmp_name'] ); //phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_unlink -- Deleting the file from temp location.
 					return $id;
 				}
 
@@ -271,30 +204,195 @@ if ( ! class_exists( 'Astra_Sites_Helper' ) ) :
 				$data->attachment_id = $id;
 				$data->url           = wp_get_attachment_url( $id );
 				$data->thumbnail_url = wp_get_attachment_thumb_url( $id );
-				$data->height        = $meta['height'];
-				$data->width         = $meta['width'];
+				$data->height        = isset( $meta['height'] ) ? $meta['height'] : '';
+				$data->width         = isset( $meta['width'] ) ? $meta['width'] : '';
 			}
 
 			return $data;
 		}
 
 		/**
-		 * Checks to see whether a string is an image url or not.
+		 * Extract image URLs and other URLs from a given HTML content.
 		 *
-		 * @since 1.0.10
+		 * @since 2.6.10
 		 *
-		 * @param string $string The string to check.
-		 * @return bool Whether the string is an image url or not.
+		 * @param string $content HTML content string.
+		 * @return array Array of URLS.
 		 */
-		static public function _is_image_url( $string = '' ) {
-			if ( is_string( $string ) ) {
+		public static function extract_segregated_urls( $content ) {
+			// Extract all links.
+			preg_match_all( '#\bhttps?://[^,\s()<>]+(?:\([\w\d]+\)|([^,[:punct:]\s]|/))#', $content, $match );
 
-				if ( preg_match( '/\.(jpg|jpeg|png|gif)/i', $string ) ) {
-					return true;
+			$extracts = array(
+				'image' => array(),
+				'other' => array(),
+			);
+
+			$all_links = array_unique( $match[0] );
+
+			// Not have any link.
+			if ( empty( $all_links ) ) {
+				return array();
+			}
+
+			$image_links = array();
+			$other_links = array();
+
+			// Extract normal and image links.
+			foreach ( $all_links as $key => $link ) {
+				if ( preg_match( '/^((https?:\/\/)|(www\.))([a-z0-9-].?)+(:[0-9]+)?\/[\w\-]+\.(jpg|png|gif|jpeg)\/?$/i', $link ) ) {
+
+					// Get all image links.
+					// Avoid *-150x, *-300x and *-1024x images.
+					if (
+						false === strpos( $link, '-150x' ) &&
+						false === strpos( $link, '-300x' ) &&
+						false === strpos( $link, '-1024x' )
+					) {
+						$image_links[] = $link;
+					}
+				} else {
+
+					// Collect other links.
+					$other_links[] = $link;
 				}
 			}
 
-			return false;
+			$extracts['image'] = $image_links;
+			$extracts['other'] = $other_links;
+
+			return $extracts;
+		}
+
+		/**
+		 * Get the client IP address.
+		 *
+		 * @since 2.6.4
+		 */
+		public static function get_client_ip() {
+			$ipaddress = '';
+			if ( getenv( 'HTTP_CLIENT_IP' ) ) {
+				$ipaddress = getenv( 'HTTP_CLIENT_IP' );
+			} elseif ( getenv( 'HTTP_X_FORWARDED_FOR' ) ) {
+				$ipaddress = getenv( 'HTTP_X_FORWARDED_FOR' );
+			} elseif ( getenv( 'HTTP_X_FORWARDED' ) ) {
+				$ipaddress = getenv( 'HTTP_X_FORWARDED' );
+			} elseif ( getenv( 'HTTP_FORWARDED_FOR' ) ) {
+				$ipaddress = getenv( 'HTTP_FORWARDED_FOR' );
+			} elseif ( getenv( 'HTTP_FORWARDED' ) ) {
+				$ipaddress = getenv( 'HTTP_FORWARDED' );
+			} elseif ( getenv( 'REMOTE_ADDR' ) ) {
+				$ipaddress = getenv( 'REMOTE_ADDR' );
+			} else {
+				$ipaddress = 'UNKNOWN';
+			}
+			return $ipaddress;
+		}
+
+		/**
+		 * Send error response for both WP_CLI and AJAX contexts.
+		 *
+		 * @param string|array<string, mixed>|mixed|null $data Error message or data to display.
+		 *
+		 * @since 4.4.43
+		 * @return void
+		 */
+		public static function error_response( $data = null ) {
+			// Extract error message for logging.
+			$error_message = '';
+			$context       = array();
+
+			if ( is_array( $data ) ) {
+				if ( isset( $data['error'] ) ) {
+					$error_message = is_string( $data['error'] ) ? $data['error'] : wp_json_encode( $data['error'] );
+				} elseif ( isset( $data['message'] ) ) {
+					$error_message = is_string( $data['message'] ) ? $data['message'] : wp_json_encode( $data['message'] );
+				} elseif ( isset( $data['data'] ) ) {
+					$error_message = is_string( $data['data'] ) ? $data['data'] : wp_json_encode( $data['data'] );
+				} else {
+					$error_message = wp_json_encode( $data );
+				}
+				$context = $data;
+			} else {
+				$error_message = is_string( $data ) ? $data : wp_json_encode( $data );
+			}
+
+			// Determine severity based on error code.
+			$severity      = is_array( $data ) && isset( $data['code'] ) && str_contains( $data['code'], 'fatal' ) ? 'fatal' : 'error';
+			$error_message = $error_message ? $error_message : 'An unknown error occurred.';
+
+			// Log the error with context.
+			Astra_Sites_Importer_Log::add( $error_message, $severity, $context );
+
+			if ( defined( 'WP_CLI' ) ) {
+				$error = is_array( $data ) && isset( $data['error'] ) ? $data['error'] : $data;
+				$error = is_array( $error ) ? wp_json_encode( $error ) : $error;
+
+				\WP_CLI::error( $error );
+			} elseif ( wp_doing_ajax() ) {
+				wp_send_json_error( $data );
+			}
+		}
+
+		/**
+		 * Send success response for both WP_CLI and AJAX contexts.
+		 *
+		 * @param string|array<string|int, mixed>|null $data Success message or data to send.
+		 *
+		 * @since 4.4.43
+		 * @return void
+		 */
+		public static function success_response( $data = null ) {
+			// Extract success message for logging.
+			$success_message = '';
+			$context         = array();
+
+			if ( is_array( $data ) ) {
+				if ( isset( $data['message'] ) ) {
+					$success_message = is_string( $data['message'] ) ? $data['message'] : wp_json_encode( $data['message'] );
+				} elseif ( isset( $data['data'] ) ) {
+					$success_message = is_string( $data['data'] ) ? $data['data'] : wp_json_encode( $data['data'] );
+				} else {
+					$success_message = wp_json_encode( $data );
+				}
+				$context = $data;
+			} else {
+				$success_message = is_string( $data ) ? $data : wp_json_encode( $data );
+			}
+
+			// Log the success with context.
+			if ( $success_message && 'null' !== $success_message ) {
+				Astra_Sites_Importer_Log::add( $success_message, 'success', $context );
+			}
+
+			if ( defined( 'WP_CLI' ) ) {
+				$message = is_array( $data ) && isset( $data['message'] ) ? $data['message'] : $data;
+				$message = is_array( $message ) ? wp_json_encode( $message ) : $message;
+
+				\WP_CLI::line( $message );
+				return;
+			}
+
+			if ( wp_doing_ajax() ) {
+				$response = empty( $data ) ? array() : $data;
+				wp_send_json_success( $response );
+			}
+		}
+
+		/**
+		 * Extend PHP max execution time for long-running import operations.
+		 *
+		 * Shared helper so every AJAX import handler can raise the limit
+		 * without duplicating the function_exists() guard.
+		 *
+		 * @param int $limit Seconds to allow. Default 300. Pass 0 for unlimited.
+		 * @since 4.6.1
+		 * @return void
+		 */
+		public static function extend_time_limit( $limit = 300 ) {
+			if ( function_exists( 'set_time_limit' ) ) {
+				set_time_limit( $limit ); // phpcs:ignore Generic.PHP.ForbiddenFunctions.FoundWithAlternative -- Required for long-running import process.
+			}
 		}
 
 	}

@@ -6,7 +6,11 @@
  * @package Astra Addon
  */
 
-defined( 'ABSPATH' ) or exit;
+use STImporter\Importer\Helpers\ST_Image_Importer;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 /**
  * Customizer Site options importer class.
@@ -21,7 +25,7 @@ class Astra_Site_Options_Import {
 	 * @since  1.0.0
 	 * @var (Object) Astra_Site_Options_Importer
 	 */
-	private static $_instance = null;
+	private static $instance = null;
 
 	/**
 	 * Instanciate Astra_Site_Options_Importer
@@ -30,30 +34,60 @@ class Astra_Site_Options_Import {
 	 * @return (Object) Astra_Site_Options_Importer
 	 */
 	public static function instance() {
-		if ( ! isset( self::$_instance ) ) {
-			self::$_instance = new self();
+		if ( ! isset( self::$instance ) ) {
+			self::$instance = new self();
 		}
 
-		return self::$_instance;
+		return self::$instance;
 	}
 
 	/**
-	 * Site Options
-	 *
-	 * @since 1.0.2
-	 *
-	 * @return array    List of defined array.
+	 * Constructor.
 	 */
-	private static function site_options() {
+	public function __construct() {
+		add_filter( 'st_importer_site_options', array( $this, 'classic_templates_options' ), 10, 1 );
+		add_action( 'st_importer_import_site_options', array( $this, 'import_classic_templates_options' ), 10, 1 );
+	}
+
+	/**
+	 * WooCommerce page title options.
+	 *
+	 * Each of these carries a page title in the template payload, and is mapped onto
+	 * its `_id` counterpart once the pages exist. Shared by the option whitelist and
+	 * the importer so both stay in step when a page is added or removed.
+	 *
+	 * @since 4.7.5
+	 * @return array<int, string> List of WooCommerce page title option names.
+	 */
+	private static function woocommerce_page_title_options() {
 		return array(
+			'woocommerce_shop_page_title',
+			'woocommerce_cart_page_title',
+			'woocommerce_checkout_page_title',
+			'woocommerce_myaccount_page_title',
+			'woocommerce_edit_address_page_title',
+			'woocommerce_view_order_page_title',
+			'woocommerce_change_password_page_title',
+			'woocommerce_logout_page_title',
+		);
+	}
+
+	/**
+	 * Classic templates options.
+	 *
+	 * @since 4.3.0
+	 * @param array<int, string> $default_options List of defined array.
+	 * @return array<int, string> List of defined array.
+	 */
+	public function classic_templates_options( $default_options ) {
+
+		$classic_templates_options = array(
 			'custom_logo',
 			'nav_menu_locations',
 			'show_on_front',
 			'page_on_front',
 			'page_for_posts',
-
-			// Plugin: SiteOrigin Widgets Bundle.
-			'siteorigin_widgets_active',
+			'site_title',
 
 			// Plugin: Elementor.
 			'elementor_container_width',
@@ -71,6 +105,9 @@ class Astra_Site_Options_Import {
 			'elementor_scheme_typography',
 			'elementor_space_between_widgets',
 			'elementor_stretched_section_container',
+			'elementor_load_fa4_shim',
+			'elementor_active_kit',
+			'elementor_experiment-container',
 
 			// Plugin: Beaver Builder.
 			'_fl_builder_enabled_icons',
@@ -82,86 +119,110 @@ class Astra_Site_Options_Import {
 			'_fl_builder_user_access',
 			'_fl_builder_enabled_templates',
 
-			// Plugin: WooCommerce.
-			// Pages.
-			'woocommerce_shop_page_title',
-			'woocommerce_cart_page_title',
-			'woocommerce_checkout_page_title',
-			'woocommerce_myaccount_page_title',
-			'woocommerce_edit_address_page_title',
-			'woocommerce_view_order_page_title',
-			'woocommerce_change_password_page_title',
-			'woocommerce_logout_page_title',
+			// Account & Privacy.
+			'woocommerce_enable_guest_checkout',
+			'woocommerce_enable_checkout_login_reminder',
+			'woocommerce_enable_signup_and_login_from_checkout',
+			'woocommerce_enable_myaccount_registration',
+			'woocommerce_registration_generate_username',
+
+			// Plugin: Easy Digital Downloads - EDD.
+			'edd_settings',
+
+			// Plugin: WPForms.
+			'wpforms_settings',
 
 			// Categories.
 			'woocommerce_product_cat',
+
+			// Plugin: LearnDash LMS.
+			'learndash_settings_theme_ld30',
+			'learndash_settings_courses_themes',
+
+			// Astra Theme Global Color Palette and Typography Preset options.
+			'astra-color-palettes',
+			'astra-typography-presets',
 		);
+
+		// Plugin: WooCommerce pages.
+		$classic_templates_options = array_merge( $classic_templates_options, self::woocommerce_page_title_options() );
+
+		return array_merge( $default_options, $classic_templates_options );
 	}
 
 	/**
-	 * Import site options.
+	 * Import Classic Templates Options.
 	 *
-	 * @since  1.0.2    Updated option if exist in defined option array 'site_options()'.
+	 * @since 4.3.0
 	 *
-	 * @since  1.0.0
+	 * @param array<string, mixed> $options List of default options.
 	 *
-	 * @param  (Array) $options Array of site options to be imported from the demo.
+	 * @return void
 	 */
-	public function import_options( $options = array() ) {
+	public function import_classic_templates_options( $options ) {
 
-		if ( ! isset( $options ) ) {
+		if ( empty( $options ) || ! is_array( $options ) ) {
+			Astra_Sites_Importer_Log::add( 'No site options found to import.' );
 			return;
 		}
 
-		foreach ( $options as $option_name => $option_value ) {
-
-			// Is option exist in defined array site_options()?
-			if ( null !== $option_value ) {
-
-				// Is option exist in defined array site_options()?
-				if ( in_array( $option_name, self::site_options() ) ) {
-
-					switch ( $option_name ) {
-
-						// Set WooCommerce page ID by page Title.
-						case 'woocommerce_shop_page_title':
-						case 'woocommerce_cart_page_title':
-						case 'woocommerce_checkout_page_title':
-						case 'woocommerce_myaccount_page_title':
-						case 'woocommerce_edit_address_page_title':
-						case 'woocommerce_view_order_page_title':
-						case 'woocommerce_change_password_page_title':
-						case 'woocommerce_logout_page_title':
-								$this->update_woocommerce_page_id_by_option_value( $option_name, $option_value );
-							break;
-
-						case 'page_for_posts':
-						case 'page_on_front':
-								$this->update_page_id_by_option_value( $option_name, $option_value );
-							break;
-
-						// nav menu locations.
-						case 'nav_menu_locations':
-								$this->set_nav_menu_locations( $option_value );
-							break;
-
-						// import WooCommerce category images.
-						case 'woocommerce_product_cat':
-								$this->set_woocommerce_product_cat( $option_value );
-							break;
-
-						// insert logo.
-						case 'custom_logo':
-								$this->insert_logo( $option_value );
-							break;
-
-						default:
-									update_option( $option_name, $option_value );
-							break;
-					}
+		/**
+		 * Only the WooCommerce specific mappings are handled here.
+		 *
+		 * Every other option in the payload — including the logo, menu locations, front
+		 * page and the plain `update_option()` writes — has already been imported by
+		 * ST_Importer::import_options() before this hook fires. Walking the full option
+		 * set again doubled the work of a step that already runs close to the request
+		 * timeout on slower hosts.
+		 */
+		try {
+			foreach ( self::woocommerce_page_title_options() as $option_name ) {
+				if ( ! empty( $options[ $option_name ] ) ) {
+					$this->update_woocommerce_page_id_by_option_value( $option_name, $options[ $option_name ] );
 				}
 			}
+
+			if ( ! empty( $options['woocommerce_product_cat'] ) ) {
+				$this->set_woocommerce_product_cat( $options['woocommerce_product_cat'] );
+			}
+
+			Astra_Sites_Importer_Log::add( 'Classic templates WooCommerce options import completed successfully', 'success' );
+		} catch ( Exception $e ) {
+			// Failed silently: the remaining options are already imported, so a WooCommerce
+			// mapping failure should not abort the import.
+			Astra_Sites_Importer_Log::add( 'Site options import exception: ' . $e->getMessage(), 'warning' );
+			astra_sites_error_log( 'Error while importing site options: ' . $e->getMessage() );
 		}
+	}
+
+	/**
+	 * Get post from post title and post type.
+	 *
+	 * @since 4.0.6
+	 *
+	 * @param  mixed  $post_title  post title.
+	 * @param  string $post_type post type.
+	 * @return mixed
+	 */
+	public function get_page_by_title( $post_title, $post_type ) {
+		$page = array();
+		$query = new WP_Query(
+			array(
+				'post_type'              => $post_type,
+				'title'                  => $post_title,
+				'posts_per_page'         => 1,
+				'no_found_rows'          => true,
+				'ignore_sticky_posts'    => true,
+				'update_post_term_cache' => false,
+				'update_post_meta_cache' => false,
+				'orderby'                => 'ID',
+				'order'                  => 'DESC',
+			)
+		);
+		if ( $query->have_posts() ) {
+			$page = $query->posts[0];
+		}
+		return $page;
 	}
 
 	/**
@@ -174,9 +235,19 @@ class Astra_Site_Options_Import {
 	 * @return void
 	 */
 	private function update_page_id_by_option_value( $option_name, $option_value ) {
-		$page = get_page_by_title( $option_value );
+		Astra_Sites_Importer_Log::add( 'Updating page ID for option: ' . $option_name . ' with value: ' . $option_value );
+
+		if ( empty( $option_value ) ) {
+			return;
+		}
+
+		$page = $this->get_page_by_title( $option_value, 'page' );
+
 		if ( is_object( $page ) ) {
+			Astra_Sites_Importer_Log::add( 'Page ID updated for ' . $option_name . ': ' . $page->ID );
 			update_option( $option_name, $page->ID );
+		} else {
+			Astra_Sites_Importer_Log::add( 'Page not found for title: ' . $option_value );
 		}
 	}
 
@@ -190,36 +261,9 @@ class Astra_Site_Options_Import {
 	 * @return void
 	 */
 	private function update_woocommerce_page_id_by_option_value( $option_name, $option_value ) {
+		Astra_Sites_Importer_Log::add( 'Updating WooCommerce page ID for option: ' . $option_name . ' with value: ' . $option_value );
 		$option_name = str_replace( '_title', '_id', $option_name );
 		$this->update_page_id_by_option_value( $option_name, $option_value );
-	}
-
-	/**
-	 * In WP nav menu is stored as ( 'menu_location' => 'menu_id' );
-	 * In export we send 'menu_slug' like ( 'menu_location' => 'menu_slug' );
-	 * In import we set 'menu_id' from menu slug like ( 'menu_location' => 'menu_id' );
-	 *
-	 * @since 1.0.0
-	 * @param array $nav_menu_locations Array of nav menu locations.
-	 */
-	private function set_nav_menu_locations( $nav_menu_locations = array() ) {
-
-		$menu_locations = array();
-
-		// Update menu locations.
-		if ( isset( $nav_menu_locations ) ) {
-
-			foreach ( $nav_menu_locations as $menu => $value ) {
-
-				$term = get_term_by( 'slug', $value, 'nav_menu' );
-
-				if ( is_object( $term ) ) {
-					$menu_locations[ $menu ] = $term->term_id;
-				}
-			}
-
-			set_theme_mod( 'nav_menu_locations', $menu_locations );
-		}
 	}
 
 	/**
@@ -230,50 +274,36 @@ class Astra_Site_Options_Import {
 	 * @param array $cats Array of categories.
 	 */
 	private function set_woocommerce_product_cat( $cats = array() ) {
-
-		$menu_locations = array();
+		Astra_Sites_Importer_Log::add( 'Processing WooCommerce product categories - Total: ' . count( $cats ) );
 
 		if ( isset( $cats ) ) {
-
 			foreach ( $cats as $key => $cat ) {
-
 				if ( ! empty( $cat['slug'] ) && ! empty( $cat['thumbnail_src'] ) ) {
+					$downloaded_image = ST_Image_Importer::get_instance()->import(
+						array(
+							'url' => $cat['thumbnail_src'],
+							'id'  => 0,
+						)
+					);
 
-					$image = (object) Astra_Sites_Helper::_sideload_image( $cat['thumbnail_src'] );
+					if ( $downloaded_image['id'] ) {
+						$term = get_term_by( 'slug', $cat['slug'], 'product_cat' );
 
-					if ( ! is_wp_error( $image ) ) {
-
-						if ( isset( $image->attachment_id ) && ! empty( $image->attachment_id ) ) {
-
-							$term = get_term_by( 'slug', $cat['slug'], 'product_cat' );
-
-							if ( is_object( $term ) ) {
-								update_term_meta( $term->term_id, 'thumbnail_id', $image->attachment_id );
-							}
+						if ( is_object( $term ) ) {
+							Astra_Sites_Importer_Log::add( 'WooCommerce category thumbnail set for: ' . $cat['slug'] );
+							update_term_meta( $term->term_id, 'thumbnail_id', $downloaded_image['id'] );
 						}
 					}
 				}
 			}
-		}
-	}
 
-	/**
-	 * Insert Logo By URL
-	 *
-	 * @since 1.0.0
-	 * @param  string $image_url Logo URL.
-	 * @return void
-	 */
-	private function insert_logo( $image_url = '' ) {
-
-		$data = (object) Astra_Sites_Helper::_sideload_image( $image_url );
-
-		if ( ! is_wp_error( $data ) ) {
-
-			if ( isset( $data->attachment_id ) && ! empty( $data->attachment_id ) ) {
-				set_theme_mod( 'custom_logo', $data->attachment_id );
-			}
+			Astra_Sites_Importer_Log::add( 'WooCommerce product categories processed successfully', 'success' );
 		}
 	}
 
 }
+
+/**
+ * Kicking this off by calling 'get_instance()' method
+ */
+Astra_Site_Options_Import::instance();

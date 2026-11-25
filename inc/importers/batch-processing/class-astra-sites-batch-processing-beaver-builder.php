@@ -6,6 +6,8 @@
  * @since 1.0.14
  */
 
+use STImporter\Importer\Helpers\ST_Image_Importer;
+
 if ( ! class_exists( 'Astra_Sites_Batch_Processing_Beaver_Builder' ) ) :
 
 	/**
@@ -33,7 +35,7 @@ if ( ! class_exists( 'Astra_Sites_Batch_Processing_Beaver_Builder' ) ) :
 		public static function get_instance() {
 
 			if ( ! isset( self::$instance ) ) {
-				self::$instance = new self;
+				self::$instance = new self();
 			}
 			return self::$instance;
 		}
@@ -54,13 +56,31 @@ if ( ! class_exists( 'Astra_Sites_Batch_Processing_Beaver_Builder' ) ) :
 		 */
 		public function import() {
 
-			Astra_Sites_Image_Importer::log( '---- Processing WordPress Posts / Pages - for Beaver Builder ----' );
+			if ( defined( 'WP_CLI' ) ) {
+				WP_CLI::line( 'Processing "Beaver Builder" Batch Import' );
+			}
 
-			$post_ids = Astra_Sites_Batch_Processing::get_pages();
-			if ( is_array( $post_ids ) ) {
-				foreach ( $post_ids as $post_id ) {
-					$this->import_single_post( $post_id );
-				}
+			Astra_Sites_Importer_Log::add( '---- Processing WordPress Posts / Pages - for Beaver Builder ----' );
+
+			if ( ! is_callable( 'FLBuilderModel::get_post_types' ) ) {
+				return;
+			}
+
+			$post_types = FLBuilderModel::get_post_types( 'post-types' );
+			if ( defined( 'WP_CLI' ) ) {
+				WP_CLI::line( 'For post types: ' . implode( ', ', $post_types ) );
+			}
+			if ( empty( $post_types ) && ! is_array( $post_types ) ) {
+				return;
+			}
+
+			$post_ids = Astra_Sites_Batch_Processing::get_pages( $post_types );
+			if ( empty( $post_ids ) && ! is_array( $post_ids ) ) {
+				return;
+			}
+
+			foreach ( $post_ids as $post_id ) {
+				$this->import_single_post( $post_id );
 			}
 		}
 
@@ -72,7 +92,22 @@ if ( ! class_exists( 'Astra_Sites_Batch_Processing_Beaver_Builder' ) ) :
 		 */
 		public function import_single_post( $post_id = 0 ) {
 
-			Astra_Sites_Image_Importer::log( 'Post ID: ' . $post_id );
+			$is_bb_post = get_post_meta( $post_id, '_fl_builder_enabled', true );
+			if ( ! $is_bb_post ) {
+				return;
+			}
+
+			// Is page imported with Starter Sites?
+			// If not then skip batch process.
+			$imported_from_demo_site = get_post_meta( $post_id, '_astra_sites_enable_for_batch', true );
+			if ( ! $imported_from_demo_site ) {
+				return;
+			}
+
+			if ( defined( 'WP_CLI' ) ) {
+				WP_CLI::line( 'Beaver Builder - Processing page: ' . $post_id );
+			}
+			Astra_Sites_Importer_Log::add( '---- Processing WordPress Page - for Beaver Builder ---- "' . $post_id . '"' );
 
 			if ( ! empty( $post_id ) ) {
 
@@ -82,19 +117,19 @@ if ( ! class_exists( 'Astra_Sites_Batch_Processing_Beaver_Builder' ) ) :
 				if ( ! empty( $data ) ) {
 					foreach ( $data as $key => $el ) {
 
-						// Import 'row' images.
+						// Update 'row' images.
 						if ( 'row' === $el->type ) {
-							$data[ $key ]->settings = self::import_row_images( $el->settings );
+							$data[ $key ]->settings = self::update_row( $el->settings );
 						}
 
-						// Import 'module' images.
+						// Update 'module' images.
 						if ( 'module' === $el->type ) {
-							$data[ $key ]->settings = self::import_module_images( $el->settings );
+							$data[ $key ]->settings = self::update_module( $el->settings );
 						}
 
-						// Import 'column' images.
+						// Update 'column' images.
 						if ( 'column' === $el->type ) {
-							$data[ $key ]->settings = self::import_column_images( $el->settings );
+							$data[ $key ]->settings = self::update_column( $el->settings );
 						}
 					}
 
@@ -105,7 +140,12 @@ if ( ! class_exists( 'Astra_Sites_Batch_Processing_Beaver_Builder' ) ) :
 					// Clear all cache.
 					FLBuilderModel::delete_asset_cache_for_all_posts();
 				}
+
+				// Clean the post excerpt.
+				astra_sites_empty_post_excerpt( $post_id );
+
 			}
+
 		}
 
 		/**
@@ -114,11 +154,9 @@ if ( ! class_exists( 'Astra_Sites_Batch_Processing_Beaver_Builder' ) ) :
 		 * @param  object $settings Module settings object.
 		 * @return object
 		 */
-		public static function import_module_images( $settings ) {
+		public static function update_module( $settings ) {
 
-			/**
-			 * 1) Set photos.
-			 */
+			// 1) Set photos.
 			$settings = self::import_photo( $settings );
 
 			/**
@@ -134,16 +172,56 @@ if ( ! class_exists( 'Astra_Sites_Batch_Processing_Beaver_Builder' ) ) :
 				$settings->data = FLBuilderPhoto::get_attachment_data( $settings->photo );
 			}
 
-			/**
-			 * 3) Set `list item` module images
-			 */
+			if ( 'uabb-wp-forms-styler' === $settings->type ) {
+				astra_sites_error_log( '--------WP Form Styler ID replacement start-------' );
+				$ids_mapping = get_option( 'astra_sites_wpforms_ids_mapping', array() );
+				if ( $ids_mapping ) {
+					// Update WP form IDs.
+					foreach ( $ids_mapping as $old_id => $new_id ) {
+						if ( isset( $settings->wp_form_id ) && $old_id === $settings->wp_form_id ) {
+							astra_sites_error_log( '--------WP Form Styler ID ' . $old_id . ' replaced to ' . $new_id . '-------' );
+							$settings->wp_form_id = $new_id;
+						}
+					}
+				}
+				astra_sites_error_log( '--------WP Form Styler ID replacement done-------' );
+			}
+
+			// 3) Set `list item` module images.
 			if ( isset( $settings->add_list_item ) ) {
 				foreach ( $settings->add_list_item as $key => $value ) {
 					$settings->add_list_item[ $key ] = self::import_photo( $value );
 				}
 			}
 
+			// 4) Set `list item` module images.
+			if ( isset( $settings->text ) ) {
+				$settings->text = self::get_wpforms_mapping( $settings->text );
+			} elseif ( isset( $settings->html ) ) {
+				$settings->html = self::get_wpforms_mapping( $settings->html );
+			}
+
 			return $settings;
+		}
+
+		/**
+		 * Replace WP Forms shortcode.
+		 *
+		 * @since 2.0.0
+		 * @param  string $content Content.
+		 * @return string          Content.
+		 */
+		private static function get_wpforms_mapping( $content = '' ) {
+			$ids_mapping = get_option( 'astra_sites_wpforms_ids_mapping', array() );
+			astra_sites_error_log( wp_json_encode( $ids_mapping ) );
+			if ( $ids_mapping ) {
+				// Update WP form IDs.
+				foreach ( $ids_mapping as $old_id => $new_id ) {
+					$content = str_replace( '[wpforms id="' . $old_id, '[wpforms id="' . $new_id, $content );
+				}
+			}
+
+			return $content;
 		}
 
 		/**
@@ -152,7 +230,7 @@ if ( ! class_exists( 'Astra_Sites_Batch_Processing_Beaver_Builder' ) ) :
 		 * @param  object $settings Column settings object.
 		 * @return object
 		 */
-		public static function import_column_images( $settings ) {
+		public static function update_column( $settings ) {
 
 			// 1) Set BG Images.
 			$settings = self::import_bg_image( $settings );
@@ -166,7 +244,7 @@ if ( ! class_exists( 'Astra_Sites_Batch_Processing_Beaver_Builder' ) ) :
 		 * @param  object $settings Row settings object.
 		 * @return object
 		 */
-		public static function import_row_images( $settings ) {
+		public static function update_row( $settings ) {
 
 			// 1) Set BG Images.
 			$settings = self::import_bg_image( $settings );
@@ -190,7 +268,7 @@ if ( ! class_exists( 'Astra_Sites_Batch_Processing_Beaver_Builder' ) ) :
 					'id'  => $settings->bg_image,
 				);
 
-				$downloaded_image = Astra_Sites_Image_Importer::get_instance()->import( $image );
+				$downloaded_image = ST_Image_Importer::get_instance()->import( $image );
 
 				$settings->bg_image_src = $downloaded_image['url'];
 				$settings->bg_image     = $downloaded_image['id'];
@@ -214,7 +292,7 @@ if ( ! class_exists( 'Astra_Sites_Batch_Processing_Beaver_Builder' ) ) :
 					'id'  => $settings->photo,
 				);
 
-				$downloaded_image = Astra_Sites_Image_Importer::get_instance()->import( $image );
+				$downloaded_image = ST_Image_Importer::get_instance()->import( $image );
 
 				$settings->photo_src = $downloaded_image['url'];
 				$settings->photo     = $downloaded_image['id'];
@@ -232,5 +310,3 @@ if ( ! class_exists( 'Astra_Sites_Batch_Processing_Beaver_Builder' ) ) :
 	Astra_Sites_Batch_Processing_Beaver_Builder::get_instance();
 
 endif;
-
-
